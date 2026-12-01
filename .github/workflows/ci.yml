@@ -1,0 +1,74 @@
+name: Smart Card Manager CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend-ci:
+    name: Node.js API — Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Static typecheck (TypeScript)
+        run: npm run typecheck
+
+      - name: Run API integration tests
+        run: npm test
+
+      - name: Compile production bundle
+        run: npm run build
+
+  flutter-ci:
+    name: Flutter Mobile — Analyze, Tests, Coverage & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Generate localizations (l10n)
+        run: flutter gen-l10n
+
+      - name: Static analysis
+        run: flutter analyze --fatal-infos
+
+      - name: Run unit & widget tests with coverage
+        run: flutter test --coverage
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-coverage-lcov
+          path: mobile/coverage/lcov.info
+
+      - name: Build Android debug APK (compile verification)
+        run: flutter build apk --debug
